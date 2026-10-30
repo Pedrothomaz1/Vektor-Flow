@@ -43,12 +43,12 @@ export default function CycleDetail() {
   const [periods, setPeriods] = useState<string[]>([]);
   const [touched, setTouched] = useState(false);
 
-  // Por padrão seleciona todos os períodos disponíveis
+  // Ciclo anual: seleciona ano + quarters; quarter: apenas o próprio quarter
+  const isQuarter = !!cycle?.parent_cycle_id;
   useEffect(() => {
-    if (!touched && availableIds.length > 0 && periods.length === 0) {
-      setPeriods(availableIds);
-    }
-  }, [availableIds.join(","), touched]);
+    if (touched || !cycle) return;
+    setPeriods(isQuarter ? [cycle.id] : availableIds);
+  }, [cycle?.id, isQuarter, availableIds.join(","), touched]);
 
   const { data: tree, isLoading: treeLoading } = useOKRTree(periods);
 
