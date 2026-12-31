@@ -230,13 +230,13 @@ export default function ObjectiveDetail() {
                   <AlertDialogDescription>
                     {obj.archived
                       ? "Este objetivo voltará à visualização de OKRs ativos. Seus KRs e histórico serão mantidos."
-                      : "Este objetivo sairá da visualização de OKRs ativos. Seus KRs, anexos e histórico serão mantidos, e você poderá restaurá-lo no filtro Arquivados do ciclo. Objetivos filhos não serão arquivados e continuarão ativos. O progresso registrado não será alterado."}
+                      : "Este objetivo e todos os objetivos abaixo dele (filhos, netos e demais níveis) serão arquivados e sairão da visualização de OKRs ativos. Seus KRs, anexos e histórico serão mantidos. Você poderá consultar e restaurar cada objetivo no filtro Arquivados do ciclo. O progresso registrado não será alterado."}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancelar</AlertDialogCancel>
                   <AlertDialogAction onClick={() => setArchived.mutate({ id: obj.id, archived: !obj.archived }, {
-                    onSuccess: () => toast({ title: obj.archived ? "Objetivo restaurado" : "Objetivo arquivado" }),
+                    onSuccess: () => toast({ title: obj.archived ? "Objetivo restaurado" : "Objetivo e descendentes arquivados" }),
                     onError: (error) => toast({ title: "Não foi possível alterar o arquivamento", description: error.message, variant: "destructive" }),
                   })}>
                     {obj.archived ? "Confirmar restauração" : "Confirmar arquivamento"}

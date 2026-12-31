@@ -22,6 +22,13 @@
       "when": 1798711393771,
       "tag": "0002_restrict_permissions_catalog_read",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798711691537,
+      "tag": "0003_cascade_objective_archiving",
+      "breakpoints": true
     }
   ]
 }
