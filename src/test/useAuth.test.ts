@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
+import React from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+function createWrapper() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return ({ children }: { children: React.ReactNode }) =>
+    React.createElement(QueryClientProvider, { client }, children);
+}
 
 const mockSignUp = vi.fn();
 const mockSignInWithPassword = vi.fn();
@@ -47,7 +55,7 @@ describe("useAuth", () => {
   it("signUp passes email, password, and full_name correctly", async () => {
     mockSignUp.mockResolvedValue({ data: { user: { id: "1" } }, error: null });
 
-    const { result } = renderHook(() => useAuth());
+    const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     await act(async () => {
@@ -67,7 +75,7 @@ describe("useAuth", () => {
   it("signIn calls signInWithPassword", async () => {
     mockSignInWithPassword.mockResolvedValue({ data: null, error: { message: "Invalid" } });
 
-    const { result } = renderHook(() => useAuth());
+    const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     const res = await act(async () => {
@@ -84,7 +92,7 @@ describe("useAuth", () => {
   it("signOut calls supabase.auth.signOut", async () => {
     mockSignOut.mockResolvedValue({ error: null });
 
-    const { result } = renderHook(() => useAuth());
+    const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     await act(async () => {
@@ -97,7 +105,7 @@ describe("useAuth", () => {
   it("resetPassword uses correct redirectTo", async () => {
     mockResetPasswordForEmail.mockResolvedValue({ error: null });
 
-    const { result } = renderHook(() => useAuth());
+    const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     await act(async () => {
@@ -112,7 +120,7 @@ describe("useAuth", () => {
   it("enrollMFA calls mfa.enroll with totp", async () => {
     mockMfaEnroll.mockResolvedValue({ data: {}, error: null });
 
-    const { result } = renderHook(() => useAuth());
+    const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     await act(async () => {
@@ -125,7 +133,7 @@ describe("useAuth", () => {
   it("verifyMFA calls mfa.verify with correct params", async () => {
     mockMfaVerify.mockResolvedValue({ data: {}, error: null });
 
-    const { result } = renderHook(() => useAuth());
+    const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     await act(async () => {

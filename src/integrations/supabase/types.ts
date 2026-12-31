@@ -793,6 +793,7 @@ export type Database = {
       }
       objectives: {
         Row: {
+          archived: boolean
           business_unit_id: string | null
           created_at: string
           cycle_id: string
@@ -809,6 +810,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived?: boolean
           business_unit_id?: string | null
           created_at?: string
           cycle_id: string
@@ -824,6 +826,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          archived?: boolean
           business_unit_id?: string | null
           created_at?: string
           cycle_id?: string
@@ -1312,6 +1315,7 @@ export type Database = {
       get_objective_ancestors: {
         Args: { _objective_id: string }
         Returns: {
+          archived: boolean
           business_unit_id: string | null
           created_at: string
           cycle_id: string

@@ -19,21 +19,23 @@ export interface Objective {
   owner_name?: string;
   owner_avatar?: string | null;
   kr_count?: number;
+  archived?: boolean;
 }
 
-export function useObjectives(cycleId: string | undefined) {
+export function useObjectives(cycleId: string | undefined, archived: boolean | "all" = false) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
   const objectivesQuery = useQuery({
-    queryKey: ["objectives", cycleId],
+    queryKey: ["objectives", cycleId, archived],
     queryFn: async () => {
       if (!cycleId) return [];
-      const { data, error } = await supabase
+      let query = supabase
         .from("objectives")
         .select("*, profiles!objectives_owner_id_fkey(full_name, avatar_url), key_results(id)")
-        .eq("cycle_id", cycleId)
-        .order("created_at", { ascending: true });
+        .eq("cycle_id", cycleId);
+      if (archived !== "all") query = query.eq("archived", archived);
+      const { data, error } = await query.order("created_at", { ascending: true }).order("id");
       if (error) throw error;
       return (data as any[]).map((o) => ({
         ...o,
@@ -88,7 +90,25 @@ export function useObjectives(cycleId: string | undefined) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["objectives", cycleId] }),
   });
 
+  const setArchived = useMutation({
+    mutationFn: async ({ id, archived }: { id: string; archived: boolean }) => {
+      if (!user) throw new Error("Not authenticated");
+      const { data, error } = await supabase.from("objectives")
+        .update({ archived }).eq("id", id).select().single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: async () => {
+      // Archive state affects cycle lists, trees, navigation and dashboard summaries.
+      await Promise.all([
+        "objectives", "objective", "okr-tree", "objective-siblings", "objective-ancestors",
+        "dashboard-stats", "my-key-results", "my-team", "leader-dashboard", "activity-feed",
+      ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+    },
+  });
+
   return {
+    setArchived,
     objectives: objectivesQuery.data ?? [],
     isLoading: objectivesQuery.isLoading,
     error: objectivesQuery.error,

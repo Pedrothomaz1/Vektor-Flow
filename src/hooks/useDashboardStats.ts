@@ -51,7 +51,8 @@ export function useDashboardStats(buFilter: string = "all") {
       let objQ = supabase
         .from("objectives")
         .select("id, title, progress, status, cycle_id, business_unit_id")
-        .in("cycle_id", cycleIds);
+        .in("cycle_id", cycleIds)
+        .eq("archived", false);
       if (buFilter === "none") objQ = objQ.is("business_unit_id", null);
       else if (buFilter !== "all") objQ = objQ.eq("business_unit_id", buFilter);
       const { data: objectives, error: objError } = await objQ;

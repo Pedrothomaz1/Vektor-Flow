@@ -22,6 +22,7 @@ export function useObjectiveSiblings(parentObjectiveId: string | null | undefine
         .from("objectives")
         .select("id, title, status, progress, cycle_id")
         .eq("parent_objective_id", parentObjectiveId)
+        .eq("archived", false)
         .order("created_at", { ascending: true });
       if (error) throw error;
       return (data ?? []) as SiblingObjective[];

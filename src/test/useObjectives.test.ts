@@ -8,13 +8,14 @@ const mockEq = vi.fn();
 const mockOrder = vi.fn();
 const mockInsert = vi.fn();
 const mockSingle = vi.fn();
+const mockUpdate = vi.fn();
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: vi.fn(() => ({
       select: mockSelect,
       insert: mockInsert,
-      update: vi.fn(() => ({ eq: mockEq })),
+      update: mockUpdate,
       delete: vi.fn(() => ({ eq: mockEq })),
     })),
   },
@@ -35,7 +36,12 @@ function createWrapper() {
 
 describe("useObjectives", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    (useAuth as any).mockReturnValue({ user: null });
+    mockOrder.mockReturnValue({ order: vi.fn().mockResolvedValue({ data: [], error: null }) });
+    mockEq.mockReturnValue({ eq: mockEq, order: mockOrder, select: mockSelect });
+    mockSelect.mockReturnValue({ eq: mockEq, single: mockSingle });
+    mockUpdate.mockReturnValue({ eq: mockEq });
   });
 
   it("returns empty array when cycleId is undefined", async () => {
@@ -56,8 +62,7 @@ describe("useObjectives", () => {
       },
     ];
 
-    mockOrder.mockResolvedValue({ data: mockData, error: null });
-    mockEq.mockReturnValue({ order: mockOrder });
+    mockOrder.mockReturnValue({ order: vi.fn().mockResolvedValue({ data: mockData, error: null }) });
     mockSelect.mockReturnValue({ eq: mockEq });
 
     const { result } = renderHook(() => useObjectives("cycle-1"), { wrapper: createWrapper() });
@@ -65,6 +70,46 @@ describe("useObjectives", () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.objectives[0]?.owner_name).toBe("Maria");
     expect(result.current.objectives[0]?.kr_count).toBe(2);
+  });
+
+  it("excludes archived objectives by default", async () => {
+    const { result } = renderHook(() => useObjectives("cycle-1"), { wrapper: createWrapper() });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(mockEq).toHaveBeenCalledWith("archived", false);
+  });
+
+  it("queries archived objectives for history", async () => {
+    const { result } = renderHook(() => useObjectives("cycle-1", true), { wrapper: createWrapper() });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(mockEq).toHaveBeenCalledWith("archived", true);
+  });
+
+  it("allows detail management to read both active and archived objectives", async () => {
+    const { result } = renderHook(() => useObjectives("cycle-1", "all"), { wrapper: createWrapper() });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(mockEq).not.toHaveBeenCalledWith("archived", expect.anything());
+  });
+
+  it.each([true, false])("sets archived=%s without changing KRs or historical progress", async (archived) => {
+    (useAuth as any).mockReturnValue({ user: { id: "user-123" } });
+    mockSingle.mockResolvedValue({ data: { id: "obj-1", archived, progress: 80 }, error: null });
+    const { result } = renderHook(() => useObjectives("cycle-1"), { wrapper: createWrapper() });
+    await result.current.setArchived.mutateAsync({ id: "obj-1", archived });
+    expect(mockUpdate).toHaveBeenCalledWith({ archived });
+    expect(mockEq).toHaveBeenCalledWith("id", "obj-1");
+  });
+
+  it("requires sign-in to archive", async () => {
+    const { result } = renderHook(() => useObjectives("cycle-1"), { wrapper: createWrapper() });
+    await expect(result.current.setArchived.mutateAsync({ id: "obj-1", archived: true })).rejects.toThrow("Not authenticated");
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("surfaces archive permission failures", async () => {
+    (useAuth as any).mockReturnValue({ user: { id: "user-123" } });
+    mockSingle.mockResolvedValue({ data: null, error: new Error("Ciclo travado") });
+    const { result } = renderHook(() => useObjectives("cycle-1"), { wrapper: createWrapper() });
+    await expect(result.current.setArchived.mutateAsync({ id: "obj-1", archived: true })).rejects.toThrow("Ciclo travado");
   });
 
   it("createObjective throws when not authenticated", async () => {

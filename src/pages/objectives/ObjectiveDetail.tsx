@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, Target, Lock, Users, LinkIcon, Unlock, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Target, Lock, Users, LinkIcon, Unlock, Pencil, Trash2, Archive, ArchiveRestore } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -81,7 +81,7 @@ export default function ObjectiveDetail() {
   const { links } = useOKRLinks(id);
   const { changeRequests, hasActiveApproval } = useChangeRequests(id);
   const obj = objectiveQuery.data;
-  const { objectives: siblingObjectives, updateObjective, deleteObjective } = useObjectives(obj?.cycle_id);
+  const { objectives: siblingObjectives, updateObjective, deleteObjective, setArchived } = useObjectives(obj?.cycle_id, "all");
 
   // Check if objective has children
   const hasChildren = siblingObjectives.some((o) => o.parent_objective_id === id);
@@ -210,11 +210,40 @@ export default function ObjectiveDetail() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {canEditObj && (
             <Button variant="outline" size="sm" onClick={() => setEditObjOpen(true)}>
               <Pencil className="h-3.5 w-3.5 mr-1" /> Editar
             </Button>
+          )}
+          {canEditObj && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm" disabled={setArchived.isPending}>
+                  {obj.archived ? <ArchiveRestore className="h-3.5 w-3.5 mr-1" /> : <Archive className="h-3.5 w-3.5 mr-1" />}
+                  {obj.archived ? "Restaurar" : "Arquivar"}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{obj.archived ? "Restaurar objetivo" : "Arquivar objetivo"}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {obj.archived
+                      ? "Este objetivo voltará à visualização de OKRs ativos. Seus KRs e histórico serão mantidos."
+                      : "Este objetivo sairá da visualização de OKRs ativos. Seus KRs, anexos e histórico serão mantidos, e você poderá restaurá-lo no filtro Arquivados do ciclo. Objetivos filhos não serão arquivados e continuarão ativos. O progresso registrado não será alterado."}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => setArchived.mutate({ id: obj.id, archived: !obj.archived }, {
+                    onSuccess: () => toast({ title: obj.archived ? "Objetivo restaurado" : "Objetivo arquivado" }),
+                    onError: (error) => toast({ title: "Não foi possível alterar o arquivamento", description: error.message, variant: "destructive" }),
+                  })}>
+                    {obj.archived ? "Confirmar restauração" : "Confirmar arquivamento"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
           {canDeleteObj && (
             <AlertDialog>
@@ -266,6 +295,13 @@ export default function ObjectiveDetail() {
           )}
         </div>
       </div>
+
+      {obj.archived && (
+        <div className="rounded-lg border border-border bg-muted/40 p-4 flex items-start gap-3" role="status">
+          <Archive className="h-5 w-5 shrink-0 text-muted-foreground" />
+          <p className="text-sm">Objetivo arquivado. Seus Key Results, anexos e histórico continuam disponíveis. Para voltar aos OKRs ativos, use Restaurar.</p>
+        </div>
+      )}
 
       <Card className="card-elevated">
         <CardHeader><CardTitle className="text-base">Progresso geral</CardTitle></CardHeader>

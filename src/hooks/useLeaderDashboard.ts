@@ -37,7 +37,8 @@ export function useLeaderDashboard() {
       // Get KR progress for each subordinate
       const { data: krs } = await supabase
         .from("key_results")
-        .select("owner_id, current_value, start_value, target_value")
+        .select("owner_id, current_value, start_value, target_value, objectives!inner(archived)")
+        .eq("objectives.archived", false)
         .in("owner_id", subIds);
 
       const progressMap = new Map<string, { total: number; count: number }>();

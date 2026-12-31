@@ -23,9 +23,10 @@ export function useMyKeyResults() {
       if (!user) return [];
       const { data, error } = await supabase
         .from("key_results")
-        .select("id, title, current_value, start_value, target_value, unit, status, objectives!inner(title, cycles!inner(name, status))")
+        .select("id, title, current_value, start_value, target_value, unit, status, objectives!inner(title, archived, cycles!inner(name, status))")
         .eq("owner_id", user.id)
         .eq("objectives.cycles.status", "active")
+        .eq("objectives.archived", false)
         .order("updated_at", { ascending: false });
       if (error) throw error;
       return (data ?? []).map((kr: any) => ({

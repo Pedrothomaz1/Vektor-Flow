@@ -24,10 +24,11 @@ const statusBadge: Record<string, string> = {
 
 interface ObjectivesListProps {
   cycleId: string;
+  archived?: boolean;
 }
 
-export function ObjectivesList({ cycleId }: ObjectivesListProps) {
-  const { objectives, isLoading, createObjective } = useObjectives(cycleId);
+export function ObjectivesList({ cycleId, archived = false }: ObjectivesListProps) {
+  const { objectives, isLoading, createObjective } = useObjectives(cycleId, archived);
   const [formOpen, setFormOpen] = useState(false);
   const { toast } = useToast();
 
@@ -49,16 +50,16 @@ export function ObjectivesList({ cycleId }: ObjectivesListProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-semibold">Objetivos</h3>
-        <Button variant="cta" size="sm" onClick={() => setFormOpen(true)}>
+        <h3 className="text-base font-semibold">{archived ? "Objetivos arquivados" : "Objetivos"}</h3>
+        {!archived && <Button variant="cta" size="sm" onClick={() => setFormOpen(true)}>
           <Plus className="h-3.5 w-3.5" /> Novo Objetivo
-        </Button>
+        </Button>}
       </div>
 
       {objectives.length === 0 ? (
         <div className="card-elevated p-6 text-center">
           <Target className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-          <p className="text-sm text-muted-foreground">Nenhum objetivo vinculado a este ciclo ainda.</p>
+          <p className="text-sm text-muted-foreground">{archived ? "Nenhum objetivo arquivado neste ciclo." : "Nenhum objetivo vinculado a este ciclo ainda."}</p>
         </div>
       ) : (
         <div className="space-y-3">

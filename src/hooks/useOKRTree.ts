@@ -37,10 +37,10 @@ export function buildTree(objectives: Objective[], keyResults?: KeyResult[]): Tr
   return roots;
 }
 
-export function useOKRTree(cycleId: string | string[] | undefined) {
+export function useOKRTree(cycleId: string | string[] | undefined, archived = false) {
   const ids = (Array.isArray(cycleId) ? cycleId : cycleId ? [cycleId] : []).filter(Boolean);
   return useQuery({
-    queryKey: ["okr-tree", ids.join(",")],
+    queryKey: ["okr-tree", ids.join(","), archived],
     queryFn: async () => {
       if (ids.length === 0) return [];
       const [objRes, krRes] = await Promise.all([
@@ -48,11 +48,13 @@ export function useOKRTree(cycleId: string | string[] | undefined) {
           .from("objectives")
           .select("*, profiles!objectives_owner_id_fkey(full_name, avatar_url), key_results(id)")
           .in("cycle_id", ids)
+          .eq("archived", archived)
           .order("created_at", { ascending: true }),
         supabase
           .from("key_results")
-          .select("*, objectives!inner(cycle_id)")
+          .select("*, objectives!inner(cycle_id, archived)")
           .in("objectives.cycle_id", ids)
+          .eq("objectives.archived", archived)
           .order("created_at", { ascending: true }),
       ]);
       if (objRes.error) throw objRes.error;

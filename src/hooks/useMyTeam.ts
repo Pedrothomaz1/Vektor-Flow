@@ -23,7 +23,8 @@ export function useMyTeam() {
         .from("objectives")
         .select("cycle_id, cycles!inner(status)")
         .eq("owner_id", user.id)
-        .eq("cycles.status", "active");
+        .eq("cycles.status", "active")
+        .eq("archived", false);
 
       const cycleIds = [...new Set((myCycles ?? []).map((o: any) => o.cycle_id))];
       if (cycleIds.length === 0) return [];
@@ -33,7 +34,8 @@ export function useMyTeam() {
         .from("objectives")
         .select("owner_id, profiles!inner(id, full_name, avatar_url)")
         .in("cycle_id", cycleIds)
-        .neq("owner_id", user.id);
+        .neq("owner_id", user.id)
+        .eq("archived", false);
 
       if (!teammates || teammates.length === 0) return [];
 
@@ -42,7 +44,8 @@ export function useMyTeam() {
       // Get KR progress for each teammate
       const { data: krs } = await supabase
         .from("key_results")
-        .select("owner_id, current_value, start_value, target_value")
+        .select("owner_id, current_value, start_value, target_value, objectives!inner(archived)")
+        .eq("objectives.archived", false)
         .in("owner_id", uniqueIds);
 
       const progressMap = new Map<string, { total: number; count: number }>();

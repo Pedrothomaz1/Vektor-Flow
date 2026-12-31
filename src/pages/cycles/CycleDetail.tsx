@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Calendar, Lock } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -8,6 +8,7 @@ import { PeriodFilter } from "@/components/cycles/PeriodFilter";
 
 import { useOKRTree } from "@/hooks/useOKRTree";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { ObjectivesList } from "@/pages/objectives/ObjectivesList";
 import { OKROrgChart } from "@/components/okr/OKROrgChart";
@@ -35,6 +36,8 @@ const statusBadge = (status: string) => {
 };
 
 export default function CycleDetail() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const archived = searchParams.get("okrs") === "archived";
   const { id } = useParams<{ id: string }>();
   const { cycles, isLoading } = useCycles();
   const cycle = cycles.find((c) => c.id === id);
@@ -50,7 +53,7 @@ export default function CycleDetail() {
     setPeriods(isQuarter ? [cycle.id] : availableIds);
   }, [cycle?.id, isQuarter, availableIds.join(","), touched]);
 
-  const { data: tree, isLoading: treeLoading } = useOKRTree(periods);
+  const { data: tree, isLoading: treeLoading } = useOKRTree(periods, archived);
 
   if (isLoading) {
     return <div className="p-8 text-center text-muted-foreground">Carregando...</div>;
@@ -99,6 +102,22 @@ export default function CycleDetail() {
         <CycleApprovalCard cycleId={cycle.id} cycleStatus={cycle.status} />
       </div>
 
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="okr-archive-filter" className="text-sm font-medium">Exibir OKRs</label>
+        <Select value={archived ? "archived" : "active"} onValueChange={(value) => setSearchParams((previous) => {
+          const next = new URLSearchParams(previous);
+          if (value === "archived") next.set("okrs", "archived"); else next.delete("okrs");
+          return next;
+        })}>
+          <SelectTrigger id="okr-archive-filter" className="w-full sm:w-[200px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="active">Ativos</SelectItem>
+            <SelectItem value="archived">Arquivados</SelectItem>
+          </SelectContent>
+        </Select>
+        {archived && <p className="text-sm text-muted-foreground">Abra um objetivo para consultar seu histórico ou restaurá-lo.</p>}
+      </div>
+
       {/* Org chart tree view */}
       <Card className="card-elevated">
         <CardHeader>
@@ -127,7 +146,7 @@ export default function CycleDetail() {
       <Card className="card-elevated">
         <CardHeader><CardTitle className="text-base">OKRs Vinculados</CardTitle></CardHeader>
         <CardContent>
-          <ObjectivesList cycleId={cycle.id} />
+          <ObjectivesList cycleId={cycle.id} archived={archived} />
         </CardContent>
       </Card>
     </div>
