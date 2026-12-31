@@ -431,6 +431,7 @@ export type Database = {
       initiatives: {
         Row: {
           action: string
+          archived: boolean
           business_unit_id: string | null
           canal: string
           created_at: string
@@ -451,6 +452,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           action: string
+          archived?: boolean
           business_unit_id?: string | null
           canal?: string
           created_at?: string
@@ -470,6 +472,7 @@ export type Database = {
         }
         Update: {
           action?: string
+          archived?: boolean
           business_unit_id?: string | null
           canal?: string
           created_at?: string
@@ -1355,6 +1358,10 @@ export type Database = {
       recalc_objective_progress: {
         Args: { _objective_id: string }
         Returns: undefined
+      }
+      set_initiatives_archived: {
+        Args: { _archived: boolean; _ids: string[] }
+        Returns: number
       }
       update_own_profile: {
         Args: {

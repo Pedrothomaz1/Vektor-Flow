@@ -20,24 +20,32 @@ export interface Initiative {
   created_at: string;
   updated_at: string;
   business_unit_id: string | null;
+  archived: boolean;
 }
 
-export type InitiativeInsert = Omit<Initiative, "id" | "created_at" | "updated_at">;
+export type InitiativeInsert = Omit<Initiative, "id" | "created_at" | "updated_at" | "archived">;
 export type InitiativeUpdate = Partial<Omit<Initiative, "id" | "created_at" | "updated_at">>;
 
-export function useInitiatives() {
+export function useInitiatives(archived = false) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const query = useQuery({
-    queryKey: ["initiatives"],
+    queryKey: ["initiatives", user?.id, archived],
     queryFn: async () => {
+      const all: Initiative[] = [];
+      for (;;) {
       const { data, error } = await supabase
         .from("initiatives" as any)
         .select("*")
-        .order("created_at", { ascending: false });
+        .eq("archived", archived)
+        .order("created_at", { ascending: false }).order("id")
+        .range(all.length, all.length + 499);
       if (error) throw error;
-      return data as unknown as Initiative[];
+      if (!data?.length) break;
+      all.push(...data as unknown as Initiative[]);
+      }
+      return all;
     },
     enabled: !!user,
   });
@@ -80,6 +88,22 @@ export function useInitiatives() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["initiatives"] }),
   });
 
+  const archiveMutation = useMutation({
+    mutationFn: async ({ ids, archived }: { ids: string[]; archived: boolean }) => {
+      if (!user) throw new Error("É necessário entrar no sistema.");
+      if (!ids.length) throw new Error("Selecione ao menos uma iniciativa.");
+      const { data, error } = await supabase.rpc("set_initiatives_archived", {
+        _ids: [...new Set(ids)], _archived: archived,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: async () => {
+      await Promise.all(["initiatives", "activity-feed"].map(key =>
+        queryClient.invalidateQueries({ queryKey: [key] })));
+    },
+  });
+
   return {
     initiatives: query.data ?? [],
     isLoading: query.isLoading,
@@ -90,5 +114,7 @@ export function useInitiatives() {
     isCreating: createMutation.isPending,
     isUpdating: updateMutation.isPending,
     isDeleting: deleteMutation.isPending,
+    setArchived: archiveMutation.mutateAsync,
+    isArchiving: archiveMutation.isPending,
   };
 }

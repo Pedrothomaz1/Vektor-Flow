@@ -1,7 +1,8 @@
 import { useState, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Plus, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import { Plus, ArrowUpDown, ArrowUp, ArrowDown, Archive, ArchiveRestore } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -44,13 +45,17 @@ export default function InitiativesList() {
   const canCreate = can("initiatives.create");
   const canDelete = can("initiatives.delete");
   const { data: profiles } = useProfiles();
-  const { initiatives, isLoading, createInitiative, updateInitiative, deleteInitiative, isCreating, isUpdating } = useInitiatives();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const archived = searchParams.get("exibir") === "arquivadas";
+  const { initiatives, isLoading, error, createInitiative, updateInitiative, deleteInitiative, isCreating, isUpdating, setArchived, isArchiving } = useInitiatives(archived);
   const { toast } = useToast();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Initiative | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [commentsTarget, setCommentsTarget] = useState<Initiative | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [archiveTargets, setArchiveTargets] = useState<string[]>([]);
 
   // Filters
   const [filterOwner, setFilterOwner] = useState<string>("all");
@@ -132,6 +137,21 @@ export default function InitiativesList() {
     return arr;
   }, [filtered, sortKey, sortDir, profileMap]);
 
+  const selectable = sorted.filter(i => canManage || i.owner_id === user?.id);
+  // Only current filtered rows participate, never hidden or stale selections.
+  const selected = selectable.filter(i => selectedIds.includes(i.id)).map(i => i.id);
+  const allSelected = selectable.length > 0 && selected.length === selectable.length;
+  const handleArchive = async () => {
+    try {
+      const count = await setArchived({ ids: archiveTargets, archived: !archived });
+      setSelectedIds([]);
+      setArchiveTargets([]);
+      toast({ title: `${count} iniciativa(s) ${archived ? "restaurada(s)" : "arquivada(s)"}` });
+    } catch (err: any) {
+      toast({ title: "Não foi possível alterar o arquivamento", description: err.message, variant: "destructive" });
+    }
+  };
+
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -178,9 +198,9 @@ export default function InitiativesList() {
   return (
     <TooltipProvider>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap gap-3 items-center justify-between">
           <h1 className="text-2xl font-bold tracking-tight">Iniciativas</h1>
-          {canCreate && (
+          {canCreate && !archived && (
             <Button onClick={() => { setEditing(null); setFormOpen(true); }}>
               <Plus className="h-4 w-4 mr-2" /> Nova Iniciativa
             </Button>
@@ -189,8 +209,15 @@ export default function InitiativesList() {
 
         {/* Filters */}
         <div className="flex flex-wrap gap-3">
-          <BUFilter value={filterBU} onValueChange={setFilterBU} />
-          <Select value={filterOwner} onValueChange={setFilterOwner}>
+          <Select value={archived ? "arquivadas" : "ativas"} onValueChange={value => {
+            setSelectedIds([]);
+            setSearchParams(prev => { const next = new URLSearchParams(prev); next.set("exibir", value); return next; });
+          }}>
+            <SelectTrigger aria-label="Exibir iniciativas" className="w-[200px]"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="ativas">Ativas</SelectItem><SelectItem value="arquivadas">Arquivadas</SelectItem></SelectContent>
+          </Select>
+          <BUFilter value={filterBU} onValueChange={value => { setSelectedIds([]); setFilterBU(value); }} />
+          <Select value={filterOwner} onValueChange={value => { setSelectedIds([]); setFilterOwner(value); }}>
             <SelectTrigger className="w-[200px]">
               <SelectValue placeholder="Filtrar por responsável" />
             </SelectTrigger>
@@ -231,6 +258,7 @@ export default function InitiativesList() {
                       <Checkbox
                         checked={checked}
                         onCheckedChange={(c) => {
+                          setSelectedIds([]);
                           setFilterStatus((prev) =>
                             c ? [...prev, opt.value] : prev.filter((v) => v !== opt.value)
                           );
@@ -244,7 +272,7 @@ export default function InitiativesList() {
                   <button
                     type="button"
                     className="w-full text-xs text-muted-foreground hover:text-foreground pt-1 mt-1 border-t"
-                    onClick={() => setFilterStatus([])}
+                    onClick={() => { setSelectedIds([]); setFilterStatus([]); }}
                   >
                     Limpar seleção
                   </button>
@@ -254,7 +282,20 @@ export default function InitiativesList() {
           </Popover>
         </div>
 
-        {isLoading ? (
+        {selectable.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius)] border bg-muted/30 p-4">
+            <Button variant="outline" disabled={isArchiving} onClick={() => setSelectedIds(allSelected ? [] : selectable.map(i => i.id))}>
+              {allSelected ? "Desmarcar todas" : "Selecionar todas"}
+            </Button>
+            <span className="text-sm text-muted-foreground">{selected.length} selecionada(s) · somente iniciativas filtradas que você pode editar</span>
+            <Button disabled={!selected.length || isArchiving} onClick={() => setArchiveTargets(selected)}>
+              {archived ? <ArchiveRestore className="h-4 w-4 mr-2" /> : <Archive className="h-4 w-4 mr-2" />}
+              {archived ? "Restaurar selecionadas" : "Arquivar selecionadas"}
+            </Button>
+          </div>
+        )}
+
+        {error ? <p role="alert" className="text-destructive">Não foi possível carregar as iniciativas. Tente novamente.</p> : isLoading ? (
           <div className="text-muted-foreground text-center py-12">Carregando...</div>
         ) : sorted.length === 0 ? (
           <div className="text-muted-foreground text-center py-12">Nenhuma iniciativa encontrada.</div>
@@ -263,6 +304,7 @@ export default function InitiativesList() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12">Seleção</TableHead>
                   <SortableHead col="date" label="Data" toggleSort={toggleSort} SortIcon={SortIcon} />
                   <SortableHead col="canal" label="Canal" toggleSort={toggleSort} SortIcon={SortIcon} />
                   <SortableHead col="unit" label="Unidade" toggleSort={toggleSort} SortIcon={SortIcon} />
@@ -286,6 +328,13 @@ export default function InitiativesList() {
 
                   return (
                     <TableRow key={init.id}>
+                      <TableCell>
+                        {(canManage || init.owner_id === user?.id) && <Checkbox
+                          aria-label={`Selecionar iniciativa: ${init.action}`}
+                          checked={selected.includes(init.id)} disabled={isArchiving}
+                          onCheckedChange={checked => setSelectedIds(prev => checked ? [...prev, init.id] : prev.filter(id => id !== init.id))}
+                        />}
+                      </TableCell>
                       <TableCell className="whitespace-nowrap">{format(parseLocalDate(init.date), "MMM/yy", { locale: ptBR })}</TableCell>
                       <TableCell>{init.canal || "—"}</TableCell>
                       <TableCell>{init.unit}</TableCell>
@@ -302,7 +351,7 @@ export default function InitiativesList() {
                       <TableCell>
                         <InlineProgress
                           init={init}
-                          canEdit={(canManage || init.owner_id === user?.id) && status !== "completed" && status !== "completed_late"}
+                          canEdit={!archived && (canManage || init.owner_id === user?.id) && status !== "completed" && status !== "completed_late"}
                           onUpdate={updateInitiative}
                         />
                       </TableCell>
@@ -335,6 +384,8 @@ export default function InitiativesList() {
                           onEdit={() => { setEditing(init); setFormOpen(true); }}
                           onDelete={() => setDeleteTarget(init.id)}
                           onComments={() => setCommentsTarget(init)}
+                          archived={archived}
+                          onArchive={() => setArchiveTargets([init.id])}
                         />
                       </TableCell>
                     </TableRow>
@@ -353,6 +404,23 @@ export default function InitiativesList() {
           currentUserId={user?.id ?? ""}
           isSubmitting={isCreating || isUpdating}
         />
+
+        <AlertDialog open={archiveTargets.length > 0} onOpenChange={open => { if (!open && !isArchiving) setArchiveTargets([]); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{archived ? "Restaurar iniciativas?" : "Arquivar iniciativas?"}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {archiveTargets.length} iniciativa(s) {archived ? "voltarão à lista de ativas" : "sairão da lista de ativas e poderão ser consultadas e restauradas em Arquivadas"}. Dados, progresso e comentários serão preservados.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isArchiving}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction disabled={isArchiving} onClick={event => { event.preventDefault(); void handleArchive(); }}>
+                {archived ? "Confirmar restauração" : "Confirmar arquivamento"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
           <AlertDialogContent>

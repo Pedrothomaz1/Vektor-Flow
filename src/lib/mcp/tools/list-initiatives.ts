@@ -25,6 +25,7 @@ export default defineTool({
     let q = sb(ctx)
       .from("initiatives")
       .select("id,title,description,owner_id,cycle_id,business_unit_id,deadline,status,channel,created_at")
+      .eq("archived", false)
       .order("deadline", { ascending: true });
     if (cycle_id) q = q.eq("cycle_id", cycle_id);
     if (only_mine) q = q.eq("owner_id", ctx.getUserId());

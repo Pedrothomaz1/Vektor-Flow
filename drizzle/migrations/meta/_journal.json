@@ -29,6 +29,13 @@
       "when": 1798711691537,
       "tag": "0003_cascade_objective_archiving",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798711982826,
+      "tag": "0004_initiative_archiving",
+      "breakpoints": true
     }
   ]
 }
